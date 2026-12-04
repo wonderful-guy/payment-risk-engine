@@ -1,0 +1,54 @@
+{
+  "name": "payment-risk-engine",
+  "version": "0.1.0",
+  "description": "Explainable fraud and risk scoring for payments: typed rules with readable reasons, PII-masked LLM second opinion, a replay simulator with precision and recall, and a dashboard.",
+  "keywords": [
+    "fraud",
+    "risk",
+    "payments",
+    "fintech",
+    "rules-engine",
+    "pii",
+    "llm",
+    "sqlite",
+    "typescript"
+  ],
+  "license": "MIT",
+  "author": "Roman Baranov",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wonderful-guy/payment-risk-engine.git"
+  },
+  "homepage": "https://github.com/wonderful-guy/payment-risk-engine#readme",
+  "bugs": {
+    "url": "https://github.com/wonderful-guy/payment-risk-engine/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "npm run build:web && npm run build:server",
+    "build:web": "vite build --config src/web/vite.config.ts",
+    "build:server": "esbuild src/server/main.ts src/cli.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outbase=src --outdir=dist --log-level=warning",
+    "start": "npm run build && node --disable-warning=ExperimentalWarning dist/server/main.js",
+    "dev": "vite --config src/web/vite.config.ts",
+    "simulate": "npm run build:server && node --disable-warning=ExperimentalWarning dist/cli.js simulate",
+    "dataset": "npm run build:server && node --disable-warning=ExperimentalWarning dist/cli.js dataset",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}

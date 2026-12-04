@@ -1,0 +1,107 @@
+{
+  "thresholds": {
+    "review": 40,
+    "block": 75
+  },
+  "rules": [
+    {
+      "id": "card_velocity_1h",
+      "type": "velocity",
+      "score": 40,
+      "params": {
+        "dimension": "card",
+        "windowMinutes": 60,
+        "maxEvents": 4
+      }
+    },
+    {
+      "id": "email_velocity_24h",
+      "type": "velocity",
+      "score": 15,
+      "params": {
+        "dimension": "email",
+        "windowMinutes": 1440,
+        "maxEvents": 8
+      }
+    },
+    {
+      "id": "ip_velocity_1h",
+      "type": "velocity",
+      "score": 20,
+      "params": {
+        "dimension": "ip",
+        "windowMinutes": 60,
+        "maxEvents": 6
+      }
+    },
+    {
+      "id": "device_velocity_24h",
+      "type": "velocity",
+      "score": 15,
+      "params": {
+        "dimension": "device",
+        "windowMinutes": 1440,
+        "maxEvents": 6
+      }
+    },
+    {
+      "id": "amount_spike",
+      "type": "amount_zscore",
+      "score": 40,
+      "params": {
+        "minHistory": 5,
+        "minZ": 4,
+        "fullZ": 10,
+        "minStdDev": 1000
+      }
+    },
+    {
+      "id": "card_testing",
+      "type": "card_testing",
+      "score": 70,
+      "params": {
+        "dimensions": [
+          "card",
+          "ip",
+          "device"
+        ],
+        "windowMinutes": 60,
+        "smallAmount": 500,
+        "minSmallDeclines": 3,
+        "largeAmount": 10000
+      }
+    },
+    {
+      "id": "bin_ip_country_mismatch",
+      "type": "geo_mismatch",
+      "score": 20,
+      "params": {}
+    },
+    {
+      "id": "new_account_high_amount",
+      "type": "new_account_high_amount",
+      "score": 25,
+      "params": {
+        "maxAccountAgeDays": 2,
+        "minAmount": 30000
+      }
+    },
+    {
+      "id": "disposable_email",
+      "type": "disposable_email",
+      "score": 20,
+      "params": {}
+    },
+    {
+      "id": "impossible_travel",
+      "type": "impossible_travel",
+      "score": 45,
+      "params": {
+        "dimension": "customer",
+        "lookbackMinutes": 1440,
+        "maxSpeedKmh": 900,
+        "minDistanceKm": 500
+      }
+    }
+  ]
+}
