@@ -4,7 +4,7 @@
 
 A fraud and risk scoring service for card payments. Every decision comes with the rules that fired and a sentence a reviewer can read, and an optional LLM can weigh in on borderline cases without ever seeing raw PII.
 
-![Replay simulator: precision and recall by review threshold, drawn as SVG, with per rule metrics](docs/simulator.png)
+![Screenshot](docs/screenshot.png)
 
 Most early fraud setups are either a vendor black box ("score 87, reason unavailable") or a pile of `if` statements nobody can tune. This sits in between: rules are typed objects or a JSON file, each one returns points and a reason, and a replay simulator tells you what precision and recall a threshold change would give you before you make it.
 
@@ -17,6 +17,8 @@ Most early fraud setups are either a vendor black box ("score 87, reason unavail
 - Replays about 5000 seeded synthetic payments with six injected fraud patterns and reports precision and recall per rule, per pattern and overall, plus the full curve for thresholds 1 to 100.
 - Dashboard: live feed, review queue with approve and block, rule hit rates with on/off switches, threshold editor, simulator with a threshold slider and a hand drawn SVG chart, and a form to score your own payload.
 - Stores everything in one SQLite file through the built-in `node:sqlite`. No runtime dependencies at all.
+
+![Replay simulator: precision and recall by review threshold, drawn as SVG, with per rule metrics](docs/simulator.png)
 
 ![Review queue: reasons per case and the second opinion, with approve and block](docs/queue.png)
 

@@ -30,5 +30,5 @@ export function usePoll<T>(path: string | null, intervalMs?: number) {
     };
   }, [path, intervalMs, tick]);
 
-  return { data, error, reload };
+  return { data, error, loading: data === null && error === null, reload };
 }

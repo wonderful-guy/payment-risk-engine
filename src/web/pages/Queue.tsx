@@ -2,22 +2,31 @@ import { useState } from 'react';
 import { api } from '../api';
 import { ago, money } from '../format';
 import { usePoll } from '../hooks';
+import { useFresh } from '../motion';
 import type { CaseRow, Thresholds } from '../types';
-import { Badge, Card, ErrorNote, Opinion, Reasons, ScoreBar } from '../ui';
+import { Badge, Button, Card, ConfirmDialog, Empty, ErrorNote, Opinion, Pills, Reasons, ScoreBar, SkeletonRows, toast } from '../ui';
+
+const STATUSES = [
+  { id: 'open', label: 'Open' },
+  { id: 'resolved', label: 'Resolved' },
+] as const;
 
 export function Queue({ thresholds, onChange }: { thresholds: Thresholds; onChange: () => void }) {
   const [status, setStatus] = useState<'open' | 'resolved'>('open');
-  const { data, error, reload } = usePoll<{ data: CaseRow[] }>(`/cases?status=${status}&limit=50`, 4000);
-  const [busy, setBusy] = useState<number | null>(null);
+  const path = `/cases?status=${status}&limit=50`;
+  const { data, error, reload } = usePoll<{ data: CaseRow[] }>(path, 4000);
+  const [busy, setBusy] = useState<{ id: number; decision: 'approve' | 'block' } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<number, string>>({});
+  const [blocking, setBlocking] = useState<CaseRow | null>(null);
 
-  async function resolve(id: number, decision: 'approve' | 'block') {
-    setBusy(id);
+  async function resolve(c: CaseRow, decision: 'approve' | 'block') {
+    setBusy({ id: c.id, decision });
     setActionError(null);
     try {
-      const note = notes[id]?.trim();
-      await api(`/cases/${id}/resolve`, { method: 'POST', body: { decision, ...(note ? { note } : {}) } });
+      const note = notes[c.id]?.trim();
+      await api(`/cases/${c.id}/resolve`, { method: 'POST', body: { decision, ...(note ? { note } : {}) } });
+      toast('ok', `${decision === 'approve' ? 'Approved' : 'Blocked'} ${money(c.decision.amount, c.decision.currency)} (case #${c.id})`);
       reload();
       onChange();
     } catch (e) {
@@ -27,33 +36,28 @@ export function Queue({ thresholds, onChange }: { thresholds: Thresholds; onChan
     }
   }
 
-  const cases = data?.data ?? [];
+  // The list can lag one poll behind the picked status.
+  const cases = (data?.data ?? []).filter((c) => (status === 'open' ? c.status === 'open' : c.status !== 'open'));
+  const fresh = useFresh(data ? cases.map((c) => c.id) : null, status);
   return (
     <Card
       title="Review queue"
-      actions={
-        <div className="row" role="group" aria-label="Case status">
-          <button className={status === 'open' ? '' : 'secondary'} onClick={() => setStatus('open')}>Open</button>
-          <button className={status === 'resolved' ? '' : 'secondary'} onClick={() => setStatus('resolved')}>Resolved</button>
-        </div>
-      }
+      lead="Payments the rules scored between the review and block thresholds. When the second opinion is confident and gives a reason it resolves the case itself; the rest wait here for an analyst."
+      actions={<Pills mode="toggle" small label="Case status" items={STATUSES} value={status} onChange={setStatus} />}
     >
-      <p className="muted small">
-        Payments the rules scored between the review and block thresholds. When the second opinion is confident and gives a reason it resolves the case
-        itself; the rest wait here for an analyst.
-      </p>
       <ErrorNote error={error ?? actionError} />
-      {data && cases.length === 0 && <p className="muted">{status === 'open' ? 'Queue is empty.' : 'No resolved cases yet.'}</p>}
-      <div className="cases">
+      {!data && !error && <SkeletonRows rows={4} avatar={false} />}
+      {data && cases.length === 0 && <Empty>{status === 'open' ? 'Queue is empty.' : 'No resolved cases yet.'}</Empty>}
+      <div className="cases stagger" key={status} aria-live="polite">
         {cases.map((c) => {
           const d = c.decision;
           return (
-            <article key={c.id} className="case">
+            <article key={c.id} className={fresh.has(c.id) ? 'case fresh' : 'case'}>
               <div className="case-head">
-                <strong>{money(d.amount, d.currency)}</strong>
+                <span className="case-amount">{money(d.amount, d.currency)}</span>
                 <span className="ellipsis">{d.email}</span>
                 <ScoreBar score={d.score} {...thresholds} />
-                <span className="muted small nowrap">
+                <span className="muted small nowrap case-meta">
                   case #{c.id}, {ago(c.created_at)}
                 </span>
               </div>
@@ -68,12 +72,12 @@ export function Queue({ thresholds, onChange }: { thresholds: Thresholds; onChan
                     maxLength={500}
                     onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })}
                   />
-                  <button className="approve-btn" disabled={busy === c.id} onClick={() => resolve(c.id, 'approve')}>
+                  <Button variant="primary" className="approve" disabled={busy?.id === c.id} loading={busy?.id === c.id && busy.decision === 'approve'} onClick={() => resolve(c, 'approve')}>
                     Approve
-                  </button>
-                  <button className="block-btn" disabled={busy === c.id} onClick={() => resolve(c.id, 'block')}>
+                  </Button>
+                  <Button variant="danger" disabled={busy?.id === c.id} loading={busy?.id === c.id && busy.decision === 'block'} onClick={() => setBlocking(c)}>
                     Block
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <p className="small">
@@ -86,6 +90,24 @@ export function Queue({ thresholds, onChange }: { thresholds: Thresholds; onChan
           );
         })}
       </div>
+      <ConfirmDialog
+        open={blocking !== null}
+        title="Block this payment?"
+        confirmLabel="Block"
+        danger
+        onCancel={() => setBlocking(null)}
+        onConfirm={() => {
+          if (blocking) void resolve(blocking, 'block');
+          setBlocking(null);
+        }}
+      >
+        {blocking && (
+          <p>
+            {money(blocking.decision.amount, blocking.decision.currency)} from {blocking.decision.email} will be blocked and case #{blocking.id} closed. This
+            cannot be undone here.
+          </p>
+        )}
+      </ConfirmDialog>
     </Card>
   );
 }

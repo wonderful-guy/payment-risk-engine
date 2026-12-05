@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, ApiError } from '../api';
 import type { ScoreResponse, Thresholds } from '../types';
-import { Badge, Card, Opinion, Reasons, ScoreBar } from '../ui';
+import { Badge, Button, Card, Empty, ErrorNote, Opinion, Reasons, ScoreBar } from '../ui';
 
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 const daysAgo = (d: number) => minutesAgo(d * 1440);
@@ -41,6 +41,7 @@ const PRESETS: Record<string, () => object> = {
 export function TryIt({ thresholds }: { thresholds: Thresholds }) {
   const first = Object.keys(PRESETS)[1]!;
   const [body, setBody] = useState(() => JSON.stringify(PRESETS[first]!(), null, 2));
+  const [preset, setPreset] = useState<string | null>(first);
   const [result, setResult] = useState<ScoreResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -67,41 +68,62 @@ export function TryIt({ thresholds }: { thresholds: Thresholds }) {
   }
 
   return (
-    <div className="grid two">
-      <Card title="POST /score">
-        <div className="row wrap">
+    <div className="grid two stagger">
+      <Card title="POST /score" lead="Start from a preset or edit the JSON. Amounts are in minor units (cents).">
+        <div className="presets" role="group" aria-label="Presets">
           {Object.keys(PRESETS).map((name) => (
-            <button key={name} className="secondary small-btn" onClick={() => setBody(JSON.stringify(PRESETS[name]!(), null, 2))}>
+            <button
+              key={name}
+              type="button"
+              className="preset"
+              aria-pressed={preset === name}
+              onClick={() => {
+                setPreset(name);
+                setBody(JSON.stringify(PRESETS[name]!(), null, 2));
+              }}
+            >
               {name}
             </button>
           ))}
         </div>
         <label className="sr-only" htmlFor="body">Request body</label>
-        <textarea id="body" spellCheck={false} value={body} onChange={(e) => setBody(e.target.value)} rows={22} />
-        <button className="primary" onClick={submit} disabled={busy}>
-          {busy ? 'Scoring...' : 'Score payment'}
-        </button>
-        {error && <p className="error" role="alert">{error}</p>}
+        <textarea
+          id="body"
+          spellCheck={false}
+          value={body}
+          onChange={(e) => {
+            setPreset(null);
+            setBody(e.target.value);
+          }}
+          rows={22}
+        />
+        <Button variant="primary" size="lg" onClick={submit} loading={busy}>
+          Score payment
+        </Button>
+        {error && <div style={{ marginTop: 12 }}><ErrorNote error={error} /></div>}
       </Card>
       <Card title="Result">
-        {!result && <p className="muted">Pick a preset or edit the JSON, then score it. Amounts are in minor units (cents).</p>}
-        {result && (
-          <div className="stack">
-            <div className="row wrap">
-              <Badge decision={result.decision} />
-              <ScoreBar score={result.score} {...thresholds} />
-              <span className="muted small">
-                rules said {result.rule_decision}, decided by {result.decided_by}, {result.latency_ms} ms total ({result.rules_latency_ms} ms rules)
-              </span>
+        <div aria-live="polite">
+          {!result && <Empty>Pick a preset or edit the JSON, then score it. Amounts are in minor units (cents).</Empty>}
+          {result && (
+            <div className="result" key={result.id + result.latency_ms}>
+              <div className="result-head">
+                <span className="result-score" title="Score">{result.score}</span>
+                <Badge decision={result.decision} />
+                <ScoreBar score={result.score} {...thresholds} />
+                <span className="muted small">
+                  rules said {result.rule_decision}, decided by {result.decided_by}, {result.latency_ms} ms total ({result.rules_latency_ms} ms rules)
+                </span>
+              </div>
+              <Reasons reasons={result.reasons} />
+              <Opinion op={result.second_opinion} />
+              <details>
+                <summary className="small">Raw response</summary>
+                <pre>{JSON.stringify(result, null, 2)}</pre>
+              </details>
             </div>
-            <Reasons reasons={result.reasons} />
-            <Opinion op={result.second_opinion} />
-            <details>
-              <summary className="small">Raw response</summary>
-              <pre>{JSON.stringify(result, null, 2)}</pre>
-            </details>
-          </div>
-        )}
+          )}
+        </div>
       </Card>
     </div>
   );
